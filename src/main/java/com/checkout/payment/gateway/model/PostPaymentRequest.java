@@ -30,6 +30,10 @@ public class PostPaymentRequest {
   @Positive(message = "Expiry year must be positive")
   private Integer expiryYear;
 
+  @NotNull(message = "Currency is required")
+  @Pattern(
+      regexp = "USD|GBP|EUR",
+      message = "Currency must be one of USD, GBP or EUR")
   private String currency;
 
   private Integer amount;

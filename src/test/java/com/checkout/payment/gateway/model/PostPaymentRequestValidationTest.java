@@ -220,4 +220,45 @@ class PostPaymentRequestValidationTest {
     assertFalse(validator.validate(request).isEmpty(), description);
   }
 
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "USD, US Dollar",
+      "GBP, British Pound",
+      "EUR, Euro"
+  })
+  void whenCurrencyIsValidThenNoViolationsAreReturned(
+      String currency, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setCurrency(currency);
+
+    assertTrue(
+        validator.validateProperty(request, "currency").isEmpty(),
+        description);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      ", Null currency",
+      "'', Empty currency",
+      "' ', Blank currency",
+      "US, Too short",
+      "USDD, Too long",
+      "usd, Lowercase currency",
+      "Usd, Mixed case currency",
+      "BYR, Unsupported ISO currency",
+      "ABC, Invalid currency code",
+      "123, Numeric currency",
+      "' USD', Leading whitespace",
+      "'USD ', Trailing whitespace"
+  })
+  void whenCurrencyIsInvalidThenViolationsAreReturned(
+      String currency, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setCurrency(currency);
+
+    assertFalse(
+        validator.validateProperty(request, "currency").isEmpty(),
+        description);
+  }
+
 }
