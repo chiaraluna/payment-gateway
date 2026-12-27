@@ -261,4 +261,37 @@ class PostPaymentRequestValidationTest {
         description);
   }
 
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "1, Minimum valid amount",
+      "100, Typical amount",
+      "2147483647, Maximum integer amount"
+  })
+  void whenAmountIsValidThenNoViolationsAreReturned(
+      Integer amount, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setAmount(amount);
+
+    assertTrue(
+        validator.validateProperty(request, "amount").isEmpty(),
+        description);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      ", Null amount",
+      "0, Zero amount",
+      "-1, Negative amount",
+      "-2147483648, Minimum integer amount"
+  })
+  void whenAmountIsInvalidThenViolationsAreReturned(
+      Integer amount, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setAmount(amount);
+
+    assertFalse(
+        validator.validateProperty(request, "amount").isEmpty(),
+        description);
+  }
+
 }

@@ -36,6 +36,8 @@ public class PostPaymentRequest {
       message = "Currency must be one of USD, GBP or EUR")
   private String currency;
 
+  @NotNull(message = "Amount is required")
+  @Positive(message = "Amount must be positive")
   private Integer amount;
 
   @NotNull(message = "CVV is required")
