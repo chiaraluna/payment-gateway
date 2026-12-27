@@ -1,6 +1,6 @@
 package com.checkout.payment.gateway.repository;
 
-import com.checkout.payment.gateway.model.PostPaymentResponse;
+import com.checkout.payment.gateway.model.PaymentResponse;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,7 +14,7 @@ class PaymentsRepositoryTest {
   void whenPaymentIsAddedThenCorrectPaymentIsReturned() {
     PaymentsRepository repository = new PaymentsRepository();
 
-    PostPaymentResponse payment = new PostPaymentResponse();
+    PaymentResponse payment = new PaymentResponse();
     payment.setId(UUID.randomUUID());
 
     repository.add(payment);

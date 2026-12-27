@@ -4,11 +4,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class PostPaymentResponseTest {
+class PaymentResponseTest {
 
   @Test
   void whenLastFourCardDigitsContainLeadingZerosThenTheyArePreserved() {
-    PostPaymentResponse response = new PostPaymentResponse();
+    PaymentResponse response = new PaymentResponse();
     response.setCardNumberLastFour("0042");
 
     assertEquals("0042", response.getCardNumberLastFour());
