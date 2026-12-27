@@ -26,7 +26,7 @@ class PaymentGatewayControllerTest {
   PaymentsRepository paymentsRepository;
 
   @Test
-  void whenPaymentWithIdExistThenCorrectPaymentIsReturned() throws Exception {
+  void whenPaymentWithIdExistsThenCorrectPaymentIsReturned() throws Exception {
     PostPaymentResponse payment = new PostPaymentResponse();
     payment.setId(UUID.randomUUID());
     payment.setAmount(10);
@@ -52,6 +52,6 @@ class PaymentGatewayControllerTest {
   void whenPaymentWithIdDoesNotExistThen404IsReturned() throws Exception {
     mvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.message").value("Page not found"));
+        .andExpect(jsonPath("$.message").value("Payment not found"));
   }
 }
