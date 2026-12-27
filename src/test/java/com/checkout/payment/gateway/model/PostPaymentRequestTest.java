@@ -23,8 +23,7 @@ class PostPaymentRequestTest {
         }
         """;
 
-    PostPaymentRequest request =
-        objectMapper.readValue(json, PostPaymentRequest.class);
+    PostPaymentRequest request = objectMapper.readValue(json, PostPaymentRequest.class);
 
     assertEquals("0123456789012345", request.getCardNumber());
     assertEquals(12, request.getExpiryMonth());
