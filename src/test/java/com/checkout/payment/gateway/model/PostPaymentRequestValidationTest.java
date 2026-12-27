@@ -9,6 +9,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -19,13 +23,32 @@ class PostPaymentRequestValidationTest {
 
   @BeforeAll
   static void setUp() {
-    validatorFactory = Validation.buildDefaultValidatorFactory();
+    Clock fixedClock = Clock.fixed(
+        Instant.parse("2026-06-15T12:00:00Z"),
+        ZoneOffset.UTC);
+
+    validatorFactory = Validation.byDefaultProvider()
+        .configure()
+        .clockProvider(() -> fixedClock)
+        .buildValidatorFactory();
+
     validator = validatorFactory.getValidator();
   }
-
   @AfterAll
   static void tearDown() {
     validatorFactory.close();
+  }
+
+  private PostPaymentRequest createValidPaymentRequest() {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setCardNumber("1234567890123456");
+    request.setCvv("123");
+    request.setExpiryMonth(12);
+    request.setExpiryYear(2027);
+    request.setCurrency("USD");
+    request.setAmount(100);
+
+    return request;
   }
 
   @ParameterizedTest(name = "{index}: {1}")
@@ -100,6 +123,101 @@ class PostPaymentRequestValidationTest {
     assertFalse(
         validator.validateProperty(request, "cvv").isEmpty(),
         description);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "1, January - lower boundary",
+      "6, June - typical value",
+      "12, December - upper boundary"
+  })
+  void whenExpiryMonthIsValidThenNoViolationsAreReturned(
+      Integer expiryMonth, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setExpiryMonth(expiryMonth);
+
+    assertTrue(
+        validator.validateProperty(request, "expiryMonth").isEmpty(),
+        description);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      ", Null expiry month",
+      "-1, Negative month",
+      "0, Below lower boundary",
+      "13, Above upper boundary"
+  })
+  void whenExpiryMonthIsInvalidThenViolationsAreReturned(Integer expiryMonth, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setExpiryMonth(expiryMonth);
+
+    assertFalse(
+        validator.validateProperty(request, "expiryMonth").isEmpty(), description);
+  }
+
+  void whenExpiryYearIsValidYearThenNoViolationsAreReturned(
+      Integer expiryYear, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setExpiryYear(2027);
+
+    assertTrue(
+        validator.validateProperty(request, "expiryYear").isEmpty(),
+        description);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      ", Null expiry year",
+      "0, Zero year",
+      "-1, Negative year"
+  })
+  void whenExpiryYearIsNullThenViolationsAreReturned(
+      Integer expiryYear, String description) {
+    PostPaymentRequest request = new PostPaymentRequest();
+    request.setExpiryYear(expiryYear);
+
+    assertFalse(
+        validator.validateProperty(request, "expiryYear").isEmpty(),
+        description);
+  }
+
+  @ParameterizedTest(name = "{index}: {2}")
+  @CsvSource({
+      "6, 2026, Current month",
+      "7, 2026, Next month",
+      "12, 2026, Later month in the current year",
+      "1, 2027, Next year"
+  })
+  void whenExpiryDateIsValidThenNoViolationsAreReturned(
+      Integer expiryMonth, Integer expiryYear, String description) {
+    PostPaymentRequest request = createValidPaymentRequest();
+    request.setExpiryMonth(expiryMonth);
+    request.setExpiryYear(expiryYear);
+
+    assertTrue(validator.validate(request).isEmpty(), description);
+  }
+
+  @ParameterizedTest(name = "{index}: {2}")
+  @CsvSource({
+      "5, 2026, Previous month",
+      "12, 2025, Previous year",
+      "12, 0, Zero year",
+      "12, -1, Negative year",
+      "12, 2147483647, Year outside supported range",
+      "0, 2027, Month below lower boundary",
+      "13, 2027, Month above upper boundary",
+      ", 2027, Null expiry month",
+      "12, , Null expiry year",
+      ", , Both expiry fields are null"
+  })
+  void whenExpiryDateIsInvalidThenViolationsAreReturned(
+      Integer expiryMonth, Integer expiryYear, String description) {
+    PostPaymentRequest request = createValidPaymentRequest();
+    request.setExpiryMonth(expiryMonth);
+    request.setExpiryYear(expiryYear);
+
+    assertFalse(validator.validate(request).isEmpty(), description);
   }
 
 }
