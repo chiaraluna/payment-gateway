@@ -265,6 +265,7 @@ class PostPaymentRequestValidationTest {
   @CsvSource({
       "1, Minimum valid amount",
       "100, Typical amount",
+      "1050, Amount of 10.50 in minor currency units",
       "2147483647, Maximum integer amount"
   })
   void whenAmountIsValidThenNoViolationsAreReturned(
