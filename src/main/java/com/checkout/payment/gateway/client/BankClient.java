@@ -12,7 +12,8 @@ import org.springframework.web.client.RestTemplate;
 public class BankClient {
 
   private final RestTemplate restTemplate;
-  private final String baseUrl;
+
+  @Value("${bank.base-url}") String baseUrl;
 
   public BankClient(RestTemplate restTemplate, @Value("${bank.base-url}") String baseUrl) {
     this.restTemplate = restTemplate;
