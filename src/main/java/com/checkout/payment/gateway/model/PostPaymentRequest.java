@@ -1,10 +1,17 @@
 package com.checkout.payment.gateway.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 public class PostPaymentRequest {
 
   @JsonProperty("card_number")
+  @NotNull(message = "Card number is required")
+  @Pattern(
+      regexp = "[0-9]{14,19}",
+      message = "Card number must contain between 14 and 19 digits"
+  )
   private String cardNumber;
   @JsonProperty("expiry_month")
   private Integer expiryMonth;
@@ -12,6 +19,11 @@ public class PostPaymentRequest {
   private Integer expiryYear;
   private String currency;
   private Integer amount;
+  @NotNull(message = "CVV is required")
+  @Pattern(
+      regexp = "[0-9]{3,4}",
+      message = "CVV must contain 3 or 4 digits"
+  )
   private String cvv;
 
   public String getCardNumber() {
