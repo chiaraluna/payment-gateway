@@ -86,6 +86,7 @@ class PaymentGatewayControllerTest {
 
     mockMvc.perform(MockMvcRequestBuilders.get("/payment/" + payment.getId()))
         .andExpect(status().isOk())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(jsonPath("$.status").value(payment.getStatus().getName()))
         .andExpect(jsonPath("$.cardNumberLastFour").value(payment.getCardNumberLastFour()))
         .andExpect(jsonPath("$.expiryMonth").value(payment.getExpiryMonth()))
@@ -98,6 +99,7 @@ class PaymentGatewayControllerTest {
   void whenPaymentWithIdDoesNotExistThen404IsReturned() throws Exception {
     mockMvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
         .andExpect(status().isNotFound())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(jsonPath("$.message").value("Payment not found"));
   }
 
@@ -119,6 +121,7 @@ class PaymentGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(createValidPaymentRequestJson()))
         .andExpect(status().isCreated())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(header().exists("Location"))
         .andExpect(jsonPath("$.id").isNotEmpty())
         .andExpect(jsonPath("$.status").value(expectedStatus))
@@ -143,6 +146,7 @@ class PaymentGatewayControllerTest {
             // Syntactically valid JSON that can be deserialized but fails business validation.
             .content("{}"))
         .andExpect(status().isBadRequest())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(header().doesNotExist("Location"))
         .andExpect(content().json("""
                     {
@@ -233,6 +237,7 @@ class PaymentGatewayControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(createValidPaymentRequestJson()))
         .andExpect(status().isBadGateway())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(result -> assertInstanceOf(
             BankClientException.class,
             result.getResolvedException()))
@@ -282,6 +287,7 @@ class PaymentGatewayControllerTest {
 
     mockMvc.perform(get(location))
         .andExpect(status().isOk())
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(content().json(createdPayment, true));
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
