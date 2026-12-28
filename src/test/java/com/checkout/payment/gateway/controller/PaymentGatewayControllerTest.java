@@ -369,4 +369,38 @@ class PaymentGatewayControllerTest {
     verifyNoInteractions(bankClient);
     assertEquals(countsBefore, getPaymentCounts());
   }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "'{}', Additional JSON object",
+      "'[]', Additional JSON array",
+      "'true', Additional boolean value",
+      "'123', Additional numeric value"
+  })
+  void whenRequestContainsTrailingTokensThenPaymentIsRejected(
+      String trailingContent, String description) throws Exception {
+
+    String requestBody =
+        createValidPaymentRequestJson() + trailingContent;
+
+    Map<String, Double> countsBefore = getPaymentCounts();
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestBody))
+        .andExpect(status().isBadRequest())
+        .andExpect(result -> assertInstanceOf(
+            HttpMessageNotReadableException.class,
+            result.getResolvedException()))
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(header().exists("X-Request-ID"))
+        .andExpect(content().json("""
+          {
+            "status": "Rejected"
+          }
+          """, true));
+
+    verifyNoInteractions(bankClient);
+    assertOnlyExpectedCounterIncremented(countsBefore, REJECTED);
+  }
 }

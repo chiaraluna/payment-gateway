@@ -83,4 +83,31 @@ class PostPaymentRequestTest {
         () -> objectMapper.readValue(json, PostPaymentRequest.class),
         description);
   }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "'{}', Additional JSON object",
+      "'[]', Additional JSON array",
+      "'true', Additional boolean value",
+      "'123', Additional numeric value"
+  })
+  void whenJsonContainsTrailingTokensThenDeserializationFails(
+      String trailingContent, String description) {
+
+    String json = """
+      {
+        "card_number": "0123456789012345",
+        "expiry_month": 12,
+        "expiry_year": 2130,
+        "currency": "USD",
+        "amount": 100,
+        "cvv": "042"
+      }
+      """ + trailingContent;
+
+    assertThrows(
+        JsonMappingException.class,
+        () -> objectMapper.readValue(json, PostPaymentRequest.class),
+        description);
+  }
 }
