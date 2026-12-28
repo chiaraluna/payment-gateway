@@ -1,10 +1,13 @@
 package com.checkout.payment.gateway.exception;
 
+import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.model.ErrorResponse;
+import com.checkout.payment.gateway.model.PaymentResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
@@ -18,5 +21,23 @@ public class CommonExceptionHandler {
     LOG.error("Exception happened", ex);
     return new ResponseEntity<>(new ErrorResponse("Payment not found"),
         HttpStatus.NOT_FOUND);
+  }
+
+  @ExceptionHandler(BankClientException.class)
+  public ResponseEntity<ErrorResponse> handleBankClientException(BankClientException exception) {
+
+    return ResponseEntity
+        .status(HttpStatus.BAD_GATEWAY)
+        .body(new ErrorResponse("Bank payment request failed"));
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<PaymentResponse> handleHttpMessageNotReadableException(
+      HttpMessageNotReadableException exception) {
+
+    PaymentResponse response = new PaymentResponse();
+    response.setStatus(PaymentStatus.REJECTED);
+
+    return ResponseEntity.badRequest().body(response);
   }
 }
