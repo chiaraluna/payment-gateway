@@ -23,9 +23,9 @@ public class CommonExceptionHandler {
 
   @ExceptionHandler(BankClientException.class)
   public ResponseEntity<ErrorResponse> handleBankClientException() {
-
     return ResponseEntity
-        .status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse("Bank payment request failed"));
+        .status(HttpStatus.BAD_GATEWAY)
+        .body(new ErrorResponse("Bank payment request failed"));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
