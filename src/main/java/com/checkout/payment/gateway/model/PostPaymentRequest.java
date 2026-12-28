@@ -38,14 +38,16 @@ public class PostPaymentRequest {
       description = """
         Card expiry year. The combination of expiry month and year
         must not be in the past. The card remains valid throughout
-        its expiry month.
+        its expiry month. The maximum supported year is 9999.
         """,
       example = "2028",
-      minimum = "1"
+      minimum = "1",
+      maximum = "9999"
   )
   @JsonProperty("expiry_year")
   @NotNull(message = "Expiry year is required")
   @Positive(message = "Expiry year must be positive")
+  @Max(value = 9999, message = "Expiry year must not exceed 9999")
   private Integer expiryYear;
 
   @Schema(

@@ -104,6 +104,24 @@ class PaymentGatewayServiceTest {
     verifyNoMoreInteractions(paymentMetrics);
   }
 
+  @Test
+  void whenExpiryYearExceedsMaximumThenPaymentIsRejectedWithoutCallingBank() {
+    PostPaymentRequest request = createValidPaymentRequest();
+    request.setExpiryYear(10000);
+
+    PaymentResult result = service.processPayment(request);
+
+    RejectedPaymentResponse response =
+        assertInstanceOf(RejectedPaymentResponse.class, result);
+
+    assertEquals("Rejected", response.getStatus());
+
+    verifyNoInteractions(bankClient, paymentsRepository);
+
+    verify(paymentMetrics).recordRejected();
+    verifyNoMoreInteractions(paymentMetrics);
+  }
+
   @ParameterizedTest(name = "{index}: {1}")
   @CsvSource({
       "true, AUTHORIZED",

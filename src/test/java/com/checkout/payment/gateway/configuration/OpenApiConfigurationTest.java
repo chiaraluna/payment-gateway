@@ -100,8 +100,7 @@ class OpenApiConfigurationTest {
   }
 
   @Test
-  void whenOpenApiIsRequestedThenPaymentRequestConstraintsAreDocumented()
-      throws Exception {
+  void whenOpenApiIsRequestedThenPaymentRequestConstraintsAreDocumented() throws Exception {
 
     mockMvc.perform(get("/v3/api-docs"))
         .andExpect(status().isOk())
@@ -122,6 +121,8 @@ class OpenApiConfigurationTest {
             + ".expiry_month.maximum").value(12))
         .andExpect(jsonPath("$.components.schemas.PostPaymentRequest.properties"
             + ".expiry_year.minimum").value(1))
+        .andExpect(jsonPath("$.components.schemas.PostPaymentRequest.properties"
+            + ".expiry_year.maximum").value(9999))
         .andExpect(jsonPath("$.components.schemas.PostPaymentRequest.properties"
             + ".amount.type").value("integer"))
         .andExpect(jsonPath("$.components.schemas.PostPaymentRequest.properties"

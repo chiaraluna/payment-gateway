@@ -156,10 +156,18 @@ class PostPaymentRequestValidationTest {
         validator.validateProperty(request, "expiryMonth").isEmpty(), description);
   }
 
-  void whenExpiryYearIsValidYearThenNoViolationsAreReturned(
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "1, Minimum positive year",
+      "2027, Typical expiry year",
+      "2035, Future expiry year",
+      "9999, Maximum supported expiry year"
+  })
+  void whenExpiryYearIsValidThenNoFieldViolationsAreReturned(
       Integer expiryYear, String description) {
+
     PostPaymentRequest request = new PostPaymentRequest();
-    request.setExpiryYear(2027);
+    request.setExpiryYear(expiryYear);
 
     assertTrue(
         validator.validateProperty(request, "expiryYear").isEmpty(),
@@ -170,10 +178,13 @@ class PostPaymentRequestValidationTest {
   @CsvSource({
       ", Null expiry year",
       "0, Zero year",
-      "-1, Negative year"
+      "-1, Negative year",
+      "10000, Above maximum supported expiry year",
+      "2147483647, Maximum integer value"
   })
-  void whenExpiryYearIsNullThenViolationsAreReturned(
+  void whenExpiryYearIsInvalidThenViolationsAreReturned(
       Integer expiryYear, String description) {
+
     PostPaymentRequest request = new PostPaymentRequest();
     request.setExpiryYear(expiryYear);
 
@@ -184,13 +195,15 @@ class PostPaymentRequestValidationTest {
 
   @ParameterizedTest(name = "{index}: {2}")
   @CsvSource({
-      "6, 2026, Current month",
+      "6, 2026, Current month relative to the fixed clock",
       "7, 2026, Next month",
       "12, 2026, Later month in the current year",
-      "1, 2027, Next year"
+      "1, 2027, Next year relative to the fixed clock",
+      "12, 9999, Maximum supported expiry date"
   })
   void whenExpiryDateIsValidThenNoViolationsAreReturned(
       Integer expiryMonth, Integer expiryYear, String description) {
+
     PostPaymentRequest request = createValidPaymentRequest();
     request.setExpiryMonth(expiryMonth);
     request.setExpiryYear(expiryYear);
@@ -204,6 +217,7 @@ class PostPaymentRequestValidationTest {
       "12, 2025, Previous year",
       "12, 0, Zero year",
       "12, -1, Negative year",
+      "12, 10000, Year above maximum supported value",
       "12, 2147483647, Year outside supported range",
       "0, 2027, Month below lower boundary",
       "13, 2027, Month above upper boundary",
@@ -213,6 +227,7 @@ class PostPaymentRequestValidationTest {
   })
   void whenExpiryDateIsInvalidThenViolationsAreReturned(
       Integer expiryMonth, Integer expiryYear, String description) {
+
     PostPaymentRequest request = createValidPaymentRequest();
     request.setExpiryMonth(expiryMonth);
     request.setExpiryYear(expiryYear);
