@@ -75,4 +75,23 @@ class PaymentResponseTest {
             """.formatted(id, expectedStatus)),
         objectMapper.valueToTree(response));
   }
+
+  @Test
+  void whenPaymentResponseIsConvertedToStringThenOnlyIdAndStatusAreExposed() {
+    UUID id = UUID.randomUUID();
+
+    PaymentResponse response = new PaymentResponse(
+        id,
+        PaymentStatus.AUTHORIZED,
+        "0042",
+        12,
+        2028,
+        "USD",
+        100
+    );
+
+    assertEquals(
+        "PaymentResponse{id=" + id + ", status=AUTHORIZED}",
+        response.toString());
+  }
 }
