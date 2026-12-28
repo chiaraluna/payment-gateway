@@ -1,86 +1,42 @@
 package com.checkout.payment.gateway.model;
 
 import com.checkout.payment.gateway.enums.PaymentStatus;
-import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Objects;
 import java.util.UUID;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
-public class PaymentResponse {
-  private UUID id;
-  private PaymentStatus status;
-  private String cardNumberLastFour;
-  private Integer expiryMonth;
-  private Integer expiryYear;
-  private String currency;
-  private Integer amount;
+public record PaymentResponse(
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    UUID id,
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    PaymentStatus status,
 
-  public UUID getId() {
-    return id;
-  }
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    String cardNumberLastFour,
 
-  public void setId(UUID id) {
-    this.id = id;
-  }
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    int expiryMonth,
 
-  public PaymentStatus getStatus() {
-    return status;
-  }
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    int expiryYear,
 
-  public void setStatus(PaymentStatus status) {
-    this.status = status;
-  }
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    String currency,
 
-  public String getCardNumberLastFour() {
-    return cardNumberLastFour;
-  }
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    int amount
+) implements PaymentResult {
 
-  public void setCardNumberLastFour(String cardNumberLastFour) {
-    this.cardNumberLastFour = cardNumberLastFour;
-  }
-
-  public Integer getExpiryMonth() {
-    return expiryMonth;
-  }
-
-  public void setExpiryMonth(Integer expiryMonth) {
-    this.expiryMonth = expiryMonth;
-  }
-
-  public Integer getExpiryYear() {
-    return expiryYear;
-  }
-
-  public void setExpiryYear(Integer expiryYear) {
-    this.expiryYear = expiryYear;
-  }
-
-  public String getCurrency() {
-    return currency;
-  }
-
-  public void setCurrency(String currency) {
-    this.currency = currency;
-  }
-
-  public Integer getAmount() {
-    return amount;
-  }
-
-  public void setAmount(Integer amount) {
-    this.amount = amount;
+  public PaymentResponse {
+    Objects.requireNonNull(id, "Payment ID is required");
+    Objects.requireNonNull(status, "Payment status is required");
+    Objects.requireNonNull(cardNumberLastFour, "Last four card digits are required");
+    Objects.requireNonNull(currency, "Currency is required");
   }
 
   @Override
   public String toString() {
-    return "PaymentResponse{" +
-        "id=" + id +
-        ", status=" + status +
-        ", cardNumberLastFour=" + cardNumberLastFour +
-        ", expiryMonth=" + expiryMonth +
-        ", expiryYear=" + expiryYear +
-        ", currency='" + currency + '\'' +
-        ", amount=" + amount +
-        '}';
+    return "PaymentResponse{id=" + id + ", status=" + status + '}';
   }
 }

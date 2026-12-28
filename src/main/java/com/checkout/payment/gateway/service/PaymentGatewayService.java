@@ -6,8 +6,10 @@ import com.checkout.payment.gateway.client.model.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.EventProcessingException;
 import com.checkout.payment.gateway.metrics.PaymentMetrics;
+import com.checkout.payment.gateway.model.PaymentResult;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PaymentResponse;
+import com.checkout.payment.gateway.model.RejectedPaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.util.Locale;
 import java.util.UUID;
@@ -63,43 +65,44 @@ public class PaymentGatewayService {
     });
   }
 
-  public PaymentResponse processPayment(PostPaymentRequest paymentRequest) {
+  public PaymentResult processPayment(PostPaymentRequest paymentRequest) {
     if (!validator.validate(paymentRequest).isEmpty()) {
       LOG.info("Payment request rejected: validation failed");
       paymentMetrics.recordRejected();
 
-      PaymentResponse response = new PaymentResponse();
-      response.setStatus(PaymentStatus.REJECTED);
-      return response;
-    }    BankPaymentRequest bankRequest = toBankPaymentRequest(paymentRequest);
+      return new RejectedPaymentResponse();
+    }
 
+    BankPaymentRequest bankRequest = toBankPaymentRequest(paymentRequest);
     BankPaymentResponse bankResponse = bankClient.processPayment(bankRequest);
 
-    PaymentResponse response = new PaymentResponse();
-    response.setId(UUID.randomUUID());
-    response.setStatus(bankResponse.authorized()
+    PaymentStatus status = bankResponse.authorized()
         ? PaymentStatus.AUTHORIZED
-        : PaymentStatus.DECLINED);
+        : PaymentStatus.DECLINED;
 
     String cardNumber = paymentRequest.getCardNumber();
 
-    response.setCardNumberLastFour(cardNumber.substring(cardNumber.length() - 4));
-    response.setExpiryMonth(paymentRequest.getExpiryMonth());
-    response.setExpiryYear(paymentRequest.getExpiryYear());
-    response.setCurrency(paymentRequest.getCurrency());
-    response.setAmount(paymentRequest.getAmount());
+    PaymentResponse response = new PaymentResponse(
+        UUID.randomUUID(),
+        status,
+        cardNumber.substring(cardNumber.length() - 4),
+        paymentRequest.getExpiryMonth(),
+        paymentRequest.getExpiryYear(),
+        paymentRequest.getCurrency(),
+        paymentRequest.getAmount()
+    );
 
     paymentsRepository.add(response);
 
-    if (response.getStatus() == PaymentStatus.AUTHORIZED) {
+    if (status == PaymentStatus.AUTHORIZED) {
       paymentMetrics.recordAuthorized();
     } else {
       paymentMetrics.recordDeclined();
     }
 
     LOG.info("Payment processed: id={}, status={}",
-        response.getId(),
-        response.getStatus());
+        response.id(), response.status());
 
     return response;
-  }}
+  }
+}

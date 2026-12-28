@@ -111,31 +111,33 @@ class PaymentGatewayControllerTest {
 
   @Test
   void whenPaymentWithIdExistsThenCorrectPaymentIsReturned() throws Exception {
-    PaymentResponse payment = new PaymentResponse();
-    payment.setId(UUID.randomUUID());
-    payment.setAmount(10);
-    payment.setCurrency("USD");
-    payment.setStatus(PaymentStatus.AUTHORIZED);
-    payment.setExpiryMonth(12);
-    payment.setExpiryYear(2024);
-    payment.setCardNumberLastFour("0042");
+    PaymentResponse payment = new PaymentResponse(
+        UUID.randomUUID(),
+        PaymentStatus.AUTHORIZED,
+        "0042",
+        12,
+        2024,
+        "USD",
+        10
+    );
 
     paymentsRepository.add(payment);
 
     Map<String, Double> countsBefore = getPaymentCounts();
 
-    mockMvc.perform(MockMvcRequestBuilders.get("/payment/" + payment.getId()))
+    mockMvc.perform(get("/payment/" + payment.id()))
         .andExpect(status().isOk())
         .andExpect(header().exists("X-Request-ID"))
-        .andExpect(jsonPath("$.status").value(payment.getStatus().getName()))
-        .andExpect(jsonPath("$.cardNumberLastFour").value(payment.getCardNumberLastFour()))
-        .andExpect(jsonPath("$.expiryMonth").value(payment.getExpiryMonth()))
-        .andExpect(jsonPath("$.expiryYear").value(payment.getExpiryYear()))
-        .andExpect(jsonPath("$.currency").value(payment.getCurrency()))
-        .andExpect(jsonPath("$.amount").value(payment.getAmount()));
+        .andExpect(jsonPath("$.id").value(payment.id().toString()))
+        .andExpect(jsonPath("$.status").value(payment.status().getName()))
+        .andExpect(jsonPath("$.cardNumberLastFour").value(payment.cardNumberLastFour()))
+        .andExpect(jsonPath("$.expiryMonth").value(payment.expiryMonth()))
+        .andExpect(jsonPath("$.expiryYear").value(payment.expiryYear()))
+        .andExpect(jsonPath("$.currency").value(payment.currency()))
+        .andExpect(jsonPath("$.amount").value(payment.amount()));
+
     assertEquals(countsBefore, getPaymentCounts());
   }
-
   @Test
   void whenPaymentWithIdDoesNotExistThen404IsReturned() throws Exception {
     Map<String, Double> countsBefore = getPaymentCounts();
@@ -224,6 +226,7 @@ class PaymentGatewayControllerTest {
             HttpMessageNotReadableException.class,
             result.getResolvedException()))
         .andExpect(header().doesNotExist("Location"))
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(content().json("""
                     {
                         "status": "Rejected"
@@ -270,6 +273,7 @@ class PaymentGatewayControllerTest {
             HttpMessageNotReadableException.class,
             result.getResolvedException()))
         .andExpect(header().doesNotExist("Location"))
+        .andExpect(header().exists("X-Request-ID"))
         .andExpect(content().json("""
                     {
                         "status": "Rejected"
@@ -348,5 +352,4 @@ class PaymentGatewayControllerTest {
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
   }
-
 }

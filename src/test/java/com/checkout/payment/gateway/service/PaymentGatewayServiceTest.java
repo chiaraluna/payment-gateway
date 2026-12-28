@@ -7,7 +7,9 @@ import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.BankClientException;
 import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PaymentResponse;
+import com.checkout.payment.gateway.model.PaymentResult;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
+import com.checkout.payment.gateway.model.RejectedPaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
@@ -22,8 +24,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -90,10 +92,11 @@ class PaymentGatewayServiceTest {
   void whenPaymentRequestIsInvalidThenPaymentIsRejected() {
     PostPaymentRequest request = new PostPaymentRequest();
 
-    PaymentResponse response = service.processPayment(request);
+    PaymentResult result = service.processPayment(request);
 
-    assertEquals(PaymentStatus.REJECTED, response.getStatus());
-    assertNull(response.getId());
+    RejectedPaymentResponse response = assertInstanceOf(RejectedPaymentResponse.class, result);
+
+    assertEquals("Rejected", response.getStatus());
 
     verifyNoInteractions(bankClient, paymentsRepository);
 
@@ -119,15 +122,18 @@ class PaymentGatewayServiceTest {
             authorized,
             authorized ? "AUTH123" : ""));
 
-    PaymentResponse response = service.processPayment(request);
+    PaymentResult result = service.processPayment(request);
 
-    assertNotNull(response.getId());
-    assertEquals(expectedStatus, response.getStatus());
-    assertEquals("0042", response.getCardNumberLastFour());
-    assertEquals(4, response.getExpiryMonth());
-    assertEquals(2027, response.getExpiryYear());
-    assertEquals("GBP", response.getCurrency());
-    assertEquals(1050, response.getAmount());
+    PaymentResponse response =
+        assertInstanceOf(PaymentResponse.class, result);
+
+    assertNotNull(response.id());
+    assertEquals(expectedStatus, response.status());
+    assertEquals("0042", response.cardNumberLastFour());
+    assertEquals(4, response.expiryMonth());
+    assertEquals(2027, response.expiryYear());
+    assertEquals("GBP", response.currency());
+    assertEquals(1050, response.amount());
 
     verify(bankClient).processPayment(expectedBankRequest);
     verify(paymentsRepository).add(response);

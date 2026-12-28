@@ -1,9 +1,8 @@
 package com.checkout.payment.gateway.exception;
 
-import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.ErrorResponse;
-import com.checkout.payment.gateway.model.PaymentResponse;
+import com.checkout.payment.gateway.model.RejectedPaymentResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,13 +36,10 @@ public class CommonExceptionHandler {
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  public ResponseEntity<PaymentResponse> handleHttpMessageNotReadableException() {
+  public ResponseEntity<RejectedPaymentResponse> handleHttpMessageNotReadableException() {
     LOG.info("Payment request rejected: invalid request body");
     paymentMetrics.recordRejected();
 
-    PaymentResponse response = new PaymentResponse();
-    response.setStatus(PaymentStatus.REJECTED);
-
-    return ResponseEntity.badRequest().body(response);
+    return ResponseEntity.badRequest().body(new RejectedPaymentResponse());
   }
 }

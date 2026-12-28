@@ -1,12 +1,22 @@
 package com.checkout.payment.gateway.controller;
 
-import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.model.ErrorResponse;
 import com.checkout.payment.gateway.model.PaymentResponse;
+import com.checkout.payment.gateway.model.PaymentResult;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
+import com.checkout.payment.gateway.model.RejectedPaymentResponse;
 import com.checkout.payment.gateway.service.PaymentGatewayService;
 import java.net.URI;
 import java.util.UUID;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,17 +38,106 @@ public class PaymentGatewayController {
     return new ResponseEntity<>(paymentGatewayService.getPaymentById(id), HttpStatus.OK);
   }
 
+  @Operation(
+      summary = "Process a payment",
+      description = """
+        Validates a payment request and submits it to the acquiring bank.
+        Authorized and declined payments are stored and can be retrieved
+        by their payment ID.
+        Invalid requests are rejected without contacting the bank.
+        """
+  )
+  @ApiResponses({
+      @ApiResponse(
+          responseCode = "201",
+          description = "Payment authorized or declined by the bank",
+          headers = {
+              @Header(
+                  name = "Location",
+                  description = "URI of the created payment",
+                  schema = @Schema(type = "string")
+              )
+          },
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = PaymentResponse.class),
+              examples = {
+                  @ExampleObject(
+                      name = "Authorized payment",
+                      value = """
+                {
+                  "id": "4d7dedcb-954a-45a4-adf2-d93bd776614e",
+                  "status": "Authorized",
+                  "cardNumberLastFour": "0047",
+                  "expiryMonth": 4,
+                  "expiryYear": 2028,
+                  "currency": "GBP",
+                  "amount": 1050
+                }
+                """
+                  ),
+                  @ExampleObject(
+                      name = "Declined payment",
+                      value = """
+                {
+                  "id": "159ba29a-ec31-4d55-8b89-964e45cbe7cd",
+                  "status": "Declined",
+                  "cardNumberLastFour": "0048",
+                  "expiryMonth": 4,
+                  "expiryYear": 2028,
+                  "currency": "GBP",
+                  "amount": 1050
+                }
+                """
+                  )
+              }
+          )
+      ),
+      @ApiResponse(
+          responseCode = "400",
+          description = "Invalid payment request",
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = RejectedPaymentResponse.class),
+              examples = @ExampleObject(
+                  name = "Rejected payment",
+                  value = """
+            {
+              "status": "Rejected"
+            }
+            """
+              )
+          )
+      ),
+      @ApiResponse(
+          responseCode = "502",
+          description = "Bank payment request failed",
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class),
+              examples = @ExampleObject(
+                  name = "Bank failure",
+                  value = """
+            {
+              "message": "Bank payment request failed"
+            }
+            """
+              )
+          )
+      )
+  })
   @PostMapping("/payment")
-  public ResponseEntity<PaymentResponse> processPayment(
+  public ResponseEntity<PaymentResult> processPayment(
       @RequestBody PostPaymentRequest paymentRequest) {
 
-    PaymentResponse response = paymentGatewayService.processPayment(paymentRequest);
-    if (response.getStatus() == PaymentStatus.REJECTED) {
-      return ResponseEntity.badRequest().body(response);
+    PaymentResult result = paymentGatewayService.processPayment(paymentRequest);
+
+    if (result instanceof PaymentResponse paymentResponse) {
+      URI location = URI.create("/payment/" + paymentResponse.id());
+
+      return ResponseEntity.created(location).body(paymentResponse);
     }
 
-    URI location = URI.create("/payment/" + response.getId());
-
-    return ResponseEntity.created(location).body(response);
+    return ResponseEntity.badRequest().body(result);
   }
 }
