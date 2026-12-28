@@ -352,4 +352,21 @@ class PaymentGatewayControllerTest {
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
   }
+
+  @Test
+  void whenPaymentIdHasInvalidFormatThen400IsReturned() throws Exception {
+    Map<String, Double> countsBefore = getPaymentCounts();
+
+    mockMvc.perform(get("/payment/invalid-uuid"))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().exists("X-Request-ID"))
+        .andExpect(content().json("""
+          {
+            "message": "Invalid parameter format"
+          }
+          """, true));
+
+    verifyNoInteractions(bankClient);
+    assertEquals(countsBefore, getPaymentCounts());
+  }
 }

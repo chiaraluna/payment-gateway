@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @ControllerAdvice
 public class CommonExceptionHandler {
@@ -41,5 +42,12 @@ public class CommonExceptionHandler {
     paymentMetrics.recordRejected();
 
     return ResponseEntity.badRequest().body(new RejectedPaymentResponse());
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatch() {
+
+    return ResponseEntity.badRequest()
+        .body(new ErrorResponse("Invalid parameter format"));
   }
 }

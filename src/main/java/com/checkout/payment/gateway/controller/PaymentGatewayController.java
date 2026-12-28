@@ -9,6 +9,7 @@ import com.checkout.payment.gateway.service.PaymentGatewayService;
 import java.net.URI;
 import java.util.UUID;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -33,9 +34,58 @@ public class PaymentGatewayController {
     this.paymentGatewayService = paymentGatewayService;
   }
 
+  @Operation(
+      summary = "Retrieve a payment",
+      description = """
+        Retrieves a previously authorized or declined payment
+        by its unique payment ID.
+        """)
+  @ApiResponses({
+      @ApiResponse(
+          responseCode = "200",
+          description = "Payment found",
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = PaymentResponse.class)
+          )
+      ),
+      @ApiResponse(
+          responseCode = "400",
+          description = "Invalid payment ID format",
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class),
+              examples = @ExampleObject(
+                  name = "Invalid payment ID",
+                  value = """
+                {"message": "Invalid parameter format"}
+                """
+              )
+          )
+      ),
+      @ApiResponse(
+          responseCode = "404",
+          description = "Payment not found",
+          content = @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = ErrorResponse.class),
+              examples = @ExampleObject(
+                  name = "Payment not found",
+                  value = """
+                    {"message": "Payment not found"}
+                    """
+              )
+          )
+      )
+  })
   @GetMapping("/payment/{id}")
-  public ResponseEntity<PaymentResponse> getPostPaymentEventById(@PathVariable UUID id) {
-    return new ResponseEntity<>(paymentGatewayService.getPaymentById(id), HttpStatus.OK);
+  public ResponseEntity<PaymentResponse> getPostPaymentEventById(
+      @Parameter(description = "Unique payment identifier")
+      @PathVariable UUID id) {
+
+    return new ResponseEntity<>(
+        paymentGatewayService.getPaymentById(id),
+        HttpStatus.OK);
   }
 
   @Operation(
