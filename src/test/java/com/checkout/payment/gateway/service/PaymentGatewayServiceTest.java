@@ -5,6 +5,7 @@ import com.checkout.payment.gateway.client.model.BankPaymentRequest;
 import com.checkout.payment.gateway.client.model.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.BankClientException;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PaymentResponse;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class PaymentGatewayServiceTest {
@@ -35,11 +37,13 @@ class PaymentGatewayServiceTest {
   private BankClient bankClient;
   private ValidatorFactory validatorFactory;
   private PaymentGatewayService service;
+  private PaymentMetrics paymentMetrics;
 
   @BeforeEach
   void setUp() {
     paymentsRepository = mock(PaymentsRepository.class);
     bankClient = mock(BankClient.class);
+    paymentMetrics = mock(PaymentMetrics.class);
 
     Clock fixedClock = Clock.fixed(
         Instant.parse("2026-06-15T12:00:00Z"),
@@ -53,7 +57,8 @@ class PaymentGatewayServiceTest {
     service = new PaymentGatewayService(
         paymentsRepository,
         validatorFactory.getValidator(),
-        bankClient);
+        bankClient,
+        paymentMetrics);
   }
 
   @AfterEach
@@ -91,6 +96,9 @@ class PaymentGatewayServiceTest {
     assertNull(response.getId());
 
     verifyNoInteractions(bankClient, paymentsRepository);
+
+    verify(paymentMetrics).recordRejected();
+    verifyNoMoreInteractions(paymentMetrics);
   }
 
   @ParameterizedTest(name = "{index}: {1}")
@@ -123,6 +131,14 @@ class PaymentGatewayServiceTest {
 
     verify(bankClient).processPayment(expectedBankRequest);
     verify(paymentsRepository).add(response);
+
+    if (expectedStatus == PaymentStatus.AUTHORIZED) {
+      verify(paymentMetrics).recordAuthorized();
+    } else {
+      verify(paymentMetrics).recordDeclined();
+    }
+
+    verifyNoMoreInteractions(paymentMetrics);
   }
 
   @Test
@@ -140,5 +156,6 @@ class PaymentGatewayServiceTest {
 
     verify(bankClient).processPayment(expectedBankRequest);
     verifyNoInteractions(paymentsRepository);
+    verifyNoInteractions(paymentMetrics);
   }
 }

@@ -5,6 +5,7 @@ import com.checkout.payment.gateway.client.model.BankPaymentRequest;
 import com.checkout.payment.gateway.client.model.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.exception.EventProcessingException;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
 import com.checkout.payment.gateway.model.PaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
@@ -21,6 +22,7 @@ public class PaymentGatewayService {
   private static final Logger LOG = LoggerFactory.getLogger(PaymentGatewayService.class);
 
   private final PaymentsRepository paymentsRepository;
+  private final PaymentMetrics paymentMetrics;
   private final Validator validator;
   private final BankClient bankClient;
 
@@ -44,10 +46,12 @@ public class PaymentGatewayService {
   public PaymentGatewayService(
       PaymentsRepository paymentsRepository,
       Validator validator,
-      BankClient bankClient) {
+      BankClient bankClient,
+      PaymentMetrics paymentMetrics) {
     this.paymentsRepository = paymentsRepository;
     this.validator = validator;
     this.bankClient = bankClient;
+    this.paymentMetrics = paymentMetrics;
   }
 
   public PaymentResponse getPaymentById(UUID id) {
@@ -62,11 +66,12 @@ public class PaymentGatewayService {
   public PaymentResponse processPayment(PostPaymentRequest paymentRequest) {
     if (!validator.validate(paymentRequest).isEmpty()) {
       LOG.info("Payment request rejected: validation failed");
+      paymentMetrics.recordRejected();
+
       PaymentResponse response = new PaymentResponse();
       response.setStatus(PaymentStatus.REJECTED);
       return response;
-    }
-    BankPaymentRequest bankRequest = toBankPaymentRequest(paymentRequest);
+    }    BankPaymentRequest bankRequest = toBankPaymentRequest(paymentRequest);
 
     BankPaymentResponse bankResponse = bankClient.processPayment(bankRequest);
 
@@ -85,6 +90,13 @@ public class PaymentGatewayService {
     response.setAmount(paymentRequest.getAmount());
 
     paymentsRepository.add(response);
+
+    if (response.getStatus() == PaymentStatus.AUTHORIZED) {
+      paymentMetrics.recordAuthorized();
+    } else {
+      paymentMetrics.recordDeclined();
+    }
+
     LOG.info("Payment processed: id={}, status={}",
         response.getId(),
         response.getStatus());

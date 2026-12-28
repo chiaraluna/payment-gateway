@@ -20,9 +20,11 @@ import com.checkout.payment.gateway.exception.BankClientException;
 import com.checkout.payment.gateway.model.PaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.time.Year;
+import java.util.Map;
 import java.util.UUID;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -45,6 +47,14 @@ class PaymentGatewayControllerTest {
 
   private static final int VALID_EXPIRY_YEAR = Year.now().plusYears(2).getValue();
 
+  private static final String METRIC_NAME = "payment.requests";
+  private static final String OUTCOME_TAG = "outcome";
+
+  private static final String AUTHORIZED = "authorized";
+  private static final String DECLINED = "declined";
+  private static final String REJECTED = "rejected";
+  private static final String BANK_ERROR = "bank_error";
+
   @MockBean
   private BankClient bankClient;
 
@@ -56,6 +66,34 @@ class PaymentGatewayControllerTest {
 
   @Autowired
   PaymentsRepository paymentsRepository;
+
+  @Autowired
+  private MeterRegistry meterRegistry;
+
+  private double getPaymentCount(String outcome) {
+    return meterRegistry.get(METRIC_NAME)
+        .tag(OUTCOME_TAG, outcome)
+        .counter()
+        .count();
+  }
+
+  private Map<String, Double> getPaymentCounts() {
+    return Map.of(
+        AUTHORIZED, getPaymentCount(AUTHORIZED),
+        DECLINED, getPaymentCount(DECLINED),
+        REJECTED, getPaymentCount(REJECTED),
+        BANK_ERROR, getPaymentCount(BANK_ERROR));
+  }
+
+  private void assertOnlyExpectedCounterIncremented(
+      Map<String, Double> countsBefore, String expectedOutcome) {
+
+    countsBefore.forEach((outcome, countBefore) -> {
+      double expectedCount = countBefore + (outcome.equals(expectedOutcome) ? 1.0 : 0.0);
+
+      assertEquals(expectedCount, getPaymentCount(outcome), outcome);
+    });
+  }
 
   private String createValidPaymentRequestJson() {
 
@@ -84,6 +122,8 @@ class PaymentGatewayControllerTest {
 
     paymentsRepository.add(payment);
 
+    Map<String, Double> countsBefore = getPaymentCounts();
+
     mockMvc.perform(MockMvcRequestBuilders.get("/payment/" + payment.getId()))
         .andExpect(status().isOk())
         .andExpect(header().exists("X-Request-ID"))
@@ -93,14 +133,18 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.expiryYear").value(payment.getExpiryYear()))
         .andExpect(jsonPath("$.currency").value(payment.getCurrency()))
         .andExpect(jsonPath("$.amount").value(payment.getAmount()));
+    assertEquals(countsBefore, getPaymentCounts());
   }
 
   @Test
   void whenPaymentWithIdDoesNotExistThen404IsReturned() throws Exception {
+    Map<String, Double> countsBefore = getPaymentCounts();
+
     mockMvc.perform(MockMvcRequestBuilders.get("/payment/" + UUID.randomUUID()))
         .andExpect(status().isNotFound())
         .andExpect(header().exists("X-Request-ID"))
         .andExpect(jsonPath("$.message").value("Payment not found"));
+    assertEquals(countsBefore, getPaymentCounts());
   }
 
   @ParameterizedTest(name = "{index}: {1}")
@@ -108,14 +152,15 @@ class PaymentGatewayControllerTest {
       "true, Authorized",
       "false, Declined"
   })
-   void whenBankReturnsPaymentResultThenCreatedPaymentIsReturned(
-      boolean authorized,
-      String expectedStatus) throws Exception {
+  void whenBankReturnsPaymentResultThenCreatedPaymentIsReturned(
+      boolean authorized, String expectedStatus) throws Exception {
 
     when(bankClient.processPayment(any(BankPaymentRequest.class)))
         .thenReturn(new BankPaymentResponse(
             authorized,
             authorized ? "AUTH123" : ""));
+
+    Map<String, Double> countsBefore = getPaymentCounts();
 
     mockMvc.perform(post("/payment")
             .contentType(MediaType.APPLICATION_JSON)
@@ -135,11 +180,13 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.cvv").doesNotHaveJsonPath());
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
+
+    assertOnlyExpectedCounterIncremented(countsBefore, authorized ? AUTHORIZED : DECLINED);
   }
 
   @Test
-  void whenPaymentRequestIsInvalidThenRejectedPaymentIsReturned()
-      throws Exception {
+  void whenPaymentRequestIsInvalidThenRejectedPaymentIsReturned() throws Exception {
+    Map<String, Double> countsBefore = getPaymentCounts();
 
     mockMvc.perform(post("/payment")
             .contentType(MediaType.APPLICATION_JSON)
@@ -155,6 +202,7 @@ class PaymentGatewayControllerTest {
                     """, true));
 
     verifyNoInteractions(bankClient);
+    assertOnlyExpectedCounterIncremented(countsBefore, REJECTED);
   }
 
   @ParameterizedTest(name = "{index}: {1}")
@@ -166,6 +214,7 @@ class PaymentGatewayControllerTest {
   void whenRequestBodyIsInvalidThenRejectedPaymentIsReturned(
       String requestBody,
       String description) throws Exception {
+    Map<String, Double> countsBefore = getPaymentCounts();
 
     mockMvc.perform(post("/payment")
             .contentType(MediaType.APPLICATION_JSON)
@@ -182,6 +231,7 @@ class PaymentGatewayControllerTest {
                     """, true));
 
     verifyNoInteractions(bankClient);
+    assertOnlyExpectedCounterIncremented(countsBefore, REJECTED);
   }
 
   @ParameterizedTest(name = "{index}: {2}")
@@ -210,6 +260,8 @@ class PaymentGatewayControllerTest {
     // Modify only the field under test, keeping all other fields valid.
     requestBody.set(field, objectMapper.readTree(invalidValue));
 
+    Map<String, Double> countsBefore = getPaymentCounts();
+
     mockMvc.perform(post("/payment")
             .contentType(MediaType.APPLICATION_JSON)
             .content(requestBody.toString()))
@@ -225,6 +277,7 @@ class PaymentGatewayControllerTest {
                     """, true));
 
     verifyNoInteractions(bankClient);
+    assertOnlyExpectedCounterIncremented(countsBefore, REJECTED);
   }
 
   @Test
@@ -232,6 +285,8 @@ class PaymentGatewayControllerTest {
 
     when(bankClient.processPayment(any(BankPaymentRequest.class)))
         .thenThrow(new BankClientException("Internal bank error"));
+
+    Map<String, Double> countsBefore = getPaymentCounts();
 
     mockMvc.perform(post("/payment")
             .contentType(MediaType.APPLICATION_JSON)
@@ -249,6 +304,7 @@ class PaymentGatewayControllerTest {
                     """, true));
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
+    assertOnlyExpectedCounterIncremented(countsBefore, BANK_ERROR);
   }
 
   @ParameterizedTest(name = "{index}: {1}")

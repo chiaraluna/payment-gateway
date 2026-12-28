@@ -1,6 +1,7 @@
 package com.checkout.payment.gateway.exception;
 
 import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.ErrorResponse;
 import com.checkout.payment.gateway.model.PaymentResponse;
 import org.slf4j.Logger;
@@ -16,6 +17,12 @@ public class CommonExceptionHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(CommonExceptionHandler.class);
 
+  private final PaymentMetrics paymentMetrics;
+
+  public CommonExceptionHandler(PaymentMetrics paymentMetrics) {
+    this.paymentMetrics = paymentMetrics;
+  }
+
   @ExceptionHandler(EventProcessingException.class)
   public ResponseEntity<ErrorResponse> handleException() {
     return new ResponseEntity<>(new ErrorResponse("Payment not found"), HttpStatus.NOT_FOUND);
@@ -23,15 +30,16 @@ public class CommonExceptionHandler {
 
   @ExceptionHandler(BankClientException.class)
   public ResponseEntity<ErrorResponse> handleBankClientException() {
-    return ResponseEntity
-        .status(HttpStatus.BAD_GATEWAY)
+    paymentMetrics.recordBankError();
+
+    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(new ErrorResponse("Bank payment request failed"));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<PaymentResponse> handleHttpMessageNotReadableException() {
-
     LOG.info("Payment request rejected: invalid request body");
+    paymentMetrics.recordRejected();
 
     PaymentResponse response = new PaymentResponse();
     response.setStatus(PaymentStatus.REJECTED);
