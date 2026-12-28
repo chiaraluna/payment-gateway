@@ -14,3 +14,20 @@ services:
         source: ./imposters
         target: /imposters
         read_only: true
+  payment_gateway:
+    profiles:
+      - gateway
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+      BANK_BASE_URL: "http://bank_simulator:8080"
+    depends_on:
+      - bank_simulator
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
