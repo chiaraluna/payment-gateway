@@ -52,16 +52,20 @@ public class PaymentGatewayService {
 
   public PaymentResponse getPaymentById(UUID id) {
     LOG.debug("Retrieving payment with ID {}", id);
-    return paymentsRepository.get(id).orElseThrow(() -> new EventProcessingException("Invalid ID"));
+
+    return paymentsRepository.get(id).orElseThrow(() -> {
+      LOG.debug("Payment with ID {} not found", id);
+      return new EventProcessingException("Invalid ID");
+    });
   }
 
   public PaymentResponse processPayment(PostPaymentRequest paymentRequest) {
     if (!validator.validate(paymentRequest).isEmpty()) {
+      LOG.info("Payment request rejected: validation failed");
       PaymentResponse response = new PaymentResponse();
       response.setStatus(PaymentStatus.REJECTED);
       return response;
     }
-
     BankPaymentRequest bankRequest = toBankPaymentRequest(paymentRequest);
 
     BankPaymentResponse bankResponse = bankClient.processPayment(bankRequest);
@@ -81,6 +85,9 @@ public class PaymentGatewayService {
     response.setAmount(paymentRequest.getAmount());
 
     paymentsRepository.add(response);
+    LOG.info("Payment processed: id={}, status={}",
+        response.getId(),
+        response.getStatus());
 
     return response;
   }}

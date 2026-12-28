@@ -17,23 +17,21 @@ public class CommonExceptionHandler {
   private static final Logger LOG = LoggerFactory.getLogger(CommonExceptionHandler.class);
 
   @ExceptionHandler(EventProcessingException.class)
-  public ResponseEntity<ErrorResponse> handleException(EventProcessingException ex) {
-    LOG.error("Exception happened", ex);
-    return new ResponseEntity<>(new ErrorResponse("Payment not found"),
-        HttpStatus.NOT_FOUND);
+  public ResponseEntity<ErrorResponse> handleException() {
+    return new ResponseEntity<>(new ErrorResponse("Payment not found"), HttpStatus.NOT_FOUND);
   }
 
   @ExceptionHandler(BankClientException.class)
-  public ResponseEntity<ErrorResponse> handleBankClientException(BankClientException exception) {
+  public ResponseEntity<ErrorResponse> handleBankClientException() {
 
     return ResponseEntity
-        .status(HttpStatus.BAD_GATEWAY)
-        .body(new ErrorResponse("Bank payment request failed"));
+        .status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse("Bank payment request failed"));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  public ResponseEntity<PaymentResponse> handleHttpMessageNotReadableException(
-      HttpMessageNotReadableException exception) {
+  public ResponseEntity<PaymentResponse> handleHttpMessageNotReadableException() {
+
+    LOG.info("Payment request rejected: invalid request body");
 
     PaymentResponse response = new PaymentResponse();
     response.setStatus(PaymentStatus.REJECTED);
