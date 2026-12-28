@@ -1,9 +1,14 @@
 package com.checkout.payment.gateway.controller;
 
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,10 +16,13 @@ import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.model.BankPaymentRequest;
 import com.checkout.payment.gateway.client.model.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
+import com.checkout.payment.gateway.exception.BankClientException;
 import com.checkout.payment.gateway.model.PaymentResponse;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.time.Year;
 import java.util.UUID;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,8 +31,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -40,6 +50,9 @@ class PaymentGatewayControllerTest {
 
   @Autowired
   private MockMvc mockMvc;
+
+  @Autowired
+  private ObjectMapper objectMapper;
 
   @Autowired
   PaymentsRepository paymentsRepository;
@@ -117,6 +130,159 @@ class PaymentGatewayControllerTest {
         .andExpect(jsonPath("$.cardNumber").doesNotHaveJsonPath())
         .andExpect(jsonPath("$.card_number").doesNotHaveJsonPath())
         .andExpect(jsonPath("$.cvv").doesNotHaveJsonPath());
+
+    verify(bankClient).processPayment(any(BankPaymentRequest.class));
+  }
+
+  @Test
+  void whenPaymentRequestIsInvalidThenRejectedPaymentIsReturned()
+      throws Exception {
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            // Syntactically valid JSON that can be deserialized but fails business validation.
+            .content("{}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(content().json("""
+                    {
+                        "status": "Rejected"
+                    }
+                    """, true));
+
+    verifyNoInteractions(bankClient);
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "'', Empty request body",
+      "'null', Null request body",
+      "'{', Malformed JSON"
+  })
+  void whenRequestBodyIsInvalidThenRejectedPaymentIsReturned(
+      String requestBody,
+      String description) throws Exception {
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestBody))
+        .andExpect(status().isBadRequest())
+        .andExpect(result -> assertInstanceOf(
+            HttpMessageNotReadableException.class,
+            result.getResolvedException()))
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(content().json("""
+                    {
+                        "status": "Rejected"
+                    }
+                    """, true));
+
+    verifyNoInteractions(bankClient);
+  }
+
+  @ParameterizedTest(name = "{index}: {2}")
+  @CsvSource({
+      "amount, 1050.99, Fractional amount",
+      "amount, \"1050\", Amount as string",
+      "amount, true, Amount as boolean",
+      "amount, 2147483648, Amount exceeds integer range",
+      "expiry_month, 4.5, Fractional expiry month",
+      "expiry_month, \"4\", Expiry month as string",
+      "expiry_year, 2035.5, Fractional expiry year",
+      "expiry_year, \"2035\", Expiry year as string",
+      "card_number, 2222405343240047, Card number as number",
+      "cvv, 123, CVV as number",
+      "cvv, true, CVV as boolean",
+      "currency, 123, Currency as number"
+  })
+  void whenJsonFieldHasInvalidTypeThenRejectedPaymentIsReturned(
+      String field,
+      String invalidValue,
+      String description) throws Exception {
+
+    ObjectNode requestBody = (ObjectNode) objectMapper
+        .readTree(createValidPaymentRequestJson());
+
+    // Modify only the field under test, keeping all other fields valid.
+    requestBody.set(field, objectMapper.readTree(invalidValue));
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(requestBody.toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(result -> assertInstanceOf(
+            HttpMessageNotReadableException.class,
+            result.getResolvedException()))
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(content().json("""
+                    {
+                        "status": "Rejected"
+                    }
+                    """, true));
+
+    verifyNoInteractions(bankClient);
+  }
+
+  @Test
+  void whenBankRequestFailsThenBadGatewayIsReturned() throws Exception {
+
+    when(bankClient.processPayment(any(BankPaymentRequest.class)))
+        .thenThrow(new BankClientException("Internal bank error"));
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(createValidPaymentRequestJson()))
+        .andExpect(status().isBadGateway())
+        .andExpect(result -> assertInstanceOf(
+            BankClientException.class,
+            result.getResolvedException()))
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(content().json("""
+                    {
+                        "message": "Bank payment request failed"
+                    }
+                    """, true));
+
+    verify(bankClient).processPayment(any(BankPaymentRequest.class));
+  }
+
+  @ParameterizedTest(name = "{index}: {1}")
+  @CsvSource({
+      "true, Authorized",
+      "false, Declined"
+  })
+  void whenPaymentIsCreatedThenItCanBeRetrievedByLocation(
+      boolean authorized,
+      String expectedStatus) throws Exception {
+
+    when(bankClient.processPayment(any(BankPaymentRequest.class)))
+        .thenReturn(new BankPaymentResponse(
+            authorized,
+            authorized ? "AUTH123" : ""));
+
+
+    MvcResult creationResult = mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(createValidPaymentRequestJson()))
+        .andExpect(status().isCreated())
+        .andExpect(header().exists("Location"))
+        .andExpect(jsonPath("$.status").value(expectedStatus))
+        .andReturn();
+
+    String createdPayment = creationResult.getResponse()
+        .getContentAsString();
+
+    String location = creationResult.getResponse()
+        .getHeader("Location");
+
+    String paymentId = objectMapper.readTree(createdPayment)
+        .get("id").asText();
+
+    assertEquals("/payment/" + paymentId, location);
+
+    mockMvc.perform(get(location))
+        .andExpect(status().isOk())
+        .andExpect(content().json(createdPayment, true));
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
   }
