@@ -2,36 +2,47 @@ package com.checkout.payment.gateway.client;
 
 import com.checkout.payment.gateway.client.model.BankPaymentRequest;
 import com.checkout.payment.gateway.client.model.BankPaymentResponse;
+import com.checkout.payment.gateway.configuration.ApplicationConfiguration;
+import com.checkout.payment.gateway.configuration.JacksonConfiguration;
 import com.checkout.payment.gateway.exception.BankClientException;
+import java.net.SocketTimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.client.RestClientTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
-
-import java.net.SocketTimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
+@RestClientTest(BankClient.class)
+@Import({
+    ApplicationConfiguration.class,
+    JacksonConfiguration.class
+})
+@TestPropertySource(properties = "bank.base-url=http://localhost:8080")
 class BankClientTest {
 
   private static final String BANK_URL = "http://localhost:8080";
 
+  @Autowired
   private MockRestServiceServer server;
+
+  @Autowired
   private BankClient bankClient;
 
   @BeforeEach
   void setUp() {
-    RestTemplate restTemplate = new RestTemplate();
-    server = MockRestServiceServer.bindTo(restTemplate).build();
-    bankClient = new BankClient(restTemplate, BANK_URL);
+    server.reset();
   }
 
   private BankPaymentRequest createBankPaymentRequest() {
@@ -103,7 +114,17 @@ class BankClientTest {
       "",
       "{}",
       "{\"authorized\": null}",
-      "invalid json"
+      "invalid json",
+      "{\"authorized\": \"true\"}",
+      "{\"authorized\": \"false\"}",
+      "{\"authorized\": \"\"}",
+      "{\"authorized\": 1}",
+      "{\"authorized\": 0}",
+      "{\"authorized\": -1}",
+      "{\"authorized\": 1.5}",
+      "{\"authorized\": []}",
+      "{\"authorized\": {}}",
+      "{\"authorized\": true} {}"
   })
   void whenBankReturnsInvalidResponseThenBankClientExceptionIsThrown(
       String responseBody) {
