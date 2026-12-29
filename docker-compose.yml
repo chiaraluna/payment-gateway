@@ -1,15 +1,33 @@
-version: "3.8"
-
 services:
   bank_simulator:
     container_name: bank_simulator
     image: bbyars/mountebank:2.8.1
     ports:
-      - "2525:2525"
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     command: --configfile /imposters/bank_simulator.ejs --allowInjection
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
     volumes:
       - type: bind
         source: ./imposters
         target: /imposters
-      
+        read_only: true
+  payment_gateway:
+    profiles:
+      - gateway
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+      BANK_BASE_URL: "http://bank_simulator:8080"
+    depends_on:
+      - bank_simulator
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
