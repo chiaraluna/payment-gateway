@@ -6,6 +6,8 @@ import com.checkout.payment.gateway.exception.BankClientException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
@@ -30,10 +32,10 @@ public class BankClient {
 
   public BankPaymentResponse processPayment(BankPaymentRequest request) {
 
-    BankPaymentResponse response;
+    ResponseEntity<BankPaymentResponse> response;
 
     try {
-      response = restTemplate.postForObject(
+      response = restTemplate.postForEntity(
           baseUrl + "/payments",
           request,
           BankPaymentResponse.class);
@@ -55,13 +57,19 @@ public class BankClient {
       throw new BankClientException("Bank payment request failed", exception);
     }
 
-    if (response == null || response.authorized() == null) {
+    if (response.getStatusCode().value() != HttpStatus.OK.value()) {
+      LOG.error("Unexpected bank payment status: {}", response.getStatusCode().value());
+      throw new BankClientException("Unexpected bank payment status");
+    }
+
+    BankPaymentResponse decision = response.getBody();
+    if (decision == null || decision.authorized() == null) {
       LOG.error("Invalid response received from bank");
 
       throw new BankClientException(
           "Invalid response received from bank");
     }
 
-    return response;
+    return decision;
   }
 }

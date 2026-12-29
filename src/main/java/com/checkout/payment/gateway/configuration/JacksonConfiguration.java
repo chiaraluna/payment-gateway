@@ -1,5 +1,6 @@
 package com.checkout.payment.gateway.configuration;
 
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
@@ -15,6 +16,7 @@ public class JacksonConfiguration {
   public Jackson2ObjectMapperBuilderCustomizer strictJsonTypes() {
     return builder -> builder.postConfigurer(mapper -> {
       mapper.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+      mapper.enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION.mappedFeature());
 
       mapper.coercionConfigFor(LogicalType.Integer)
           .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)

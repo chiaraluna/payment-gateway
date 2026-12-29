@@ -23,8 +23,8 @@ public class CommonExceptionHandler {
     this.paymentMetrics = paymentMetrics;
   }
 
-  @ExceptionHandler(EventProcessingException.class)
-  public ResponseEntity<ErrorResponse> handleException() {
+  @ExceptionHandler(PaymentNotFoundException.class)
+  public ResponseEntity<ErrorResponse> handlePaymentNotFound() {
     return new ResponseEntity<>(new ErrorResponse("Payment not found"), HttpStatus.NOT_FOUND);
   }
 

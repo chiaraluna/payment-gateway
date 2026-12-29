@@ -4,7 +4,7 @@ import com.checkout.payment.gateway.client.BankClient;
 import com.checkout.payment.gateway.client.model.BankPaymentRequest;
 import com.checkout.payment.gateway.client.model.BankPaymentResponse;
 import com.checkout.payment.gateway.enums.PaymentStatus;
-import com.checkout.payment.gateway.exception.EventProcessingException;
+import com.checkout.payment.gateway.exception.PaymentNotFoundException;
 import com.checkout.payment.gateway.metrics.PaymentMetrics;
 import com.checkout.payment.gateway.model.PaymentResult;
 import com.checkout.payment.gateway.model.PostPaymentRequest;
@@ -61,7 +61,7 @@ public class PaymentGatewayService {
 
     return paymentsRepository.get(id).orElseThrow(() -> {
       LOG.debug("Payment with ID {} not found", id);
-      return new EventProcessingException("Invalid ID");
+      return new PaymentNotFoundException();
     });
   }
 

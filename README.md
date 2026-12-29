@@ -19,6 +19,10 @@ The gateway validates payment requests, forwards valid requests to the provided 
 
 **Technology stack:** Java 17, Spring Boot 3.1.5, Spring MVC, Jakarta Bean Validation, Jackson, Springdoc OpenAPI 2.2.0, Micrometer, Gradle 8.2.1, JUnit 5, Mockito, JaCoCo, Docker and Docker Compose.
 
+> **Note:** Run both services with Docker Compose and run locally options are
+> mutually exclusive, as both use port 8090. Choose one option.
+
+
 ### Run both services with Docker Compose
 
 Requires Docker and Docker Compose. An internet connection may be needed on the first build to download images and dependencies.
@@ -86,10 +90,13 @@ The generated [Swagger UI](http://localhost:8090/swagger-ui/index.html) document
 |---|---|---|---|
 | POST | `/payment` | 201 | Authorized or declined payment created |
 | POST | `/payment` | 400 | Invalid request; payment rejected without contacting the bank |
+| POST | `/payment` | 406 | Requested response format cannot be produced. The bank is not called. |
 | POST | `/payment` | 502 | Technical bank failure |
 | GET | `/payment/{id}` | 200 | Payment found |
-| GET | `/payment/{id}` | 400 | Invalid payment ID format |
+| GET | `/payment/{id}` | 400 | Payment ID cannot be parsed as a UUID |
 | GET | `/payment/{id}` | 404 | Payment not found |
+
+POST responses use `application/json`. Clients can ask for JSON, send a compatible wildcard, or omit `Accept`.
 
 Handled payment API responses include a server-generated UUID in the `X-Request-ID` header. HTTP 201 responses also include a `Location` header containing the relative URI of the created payment.
 
@@ -165,7 +172,7 @@ HTTP 200 returns the original stored payment response, including the original ex
 
 Unknown UUID (HTTP 404): `{"message":"Payment not found"}`.
 
-Invalid UUID format (HTTP 400): `{"message":"Invalid parameter format"}`.
+An ID that cannot be parsed as a UUID returns HTTP 400 with `{"message":"Invalid parameter format"}`. Java 17 accepts some shorter UUID spellings, such as `1-1-1-1-1`. The gateway looks up their normalized value and returns 404 if there is no corresponding payment. Use the ID or `Location` returned on creation.
 
 ## Validation rules
 
@@ -182,7 +189,7 @@ All six request fields are required.
 
 A card is treated as valid through the end of its expiry month. The maximum year of 9999 ensures the bank date mapping fits a four-digit year. Card number validation checks the required format, not a Luhn checksum or actual account validity.
 
-Jackson is configured to reject unsupported scalar type coercion (for example, fractional amounts or numeric CVVs) and extra JSON tokens after the root value. Bean Validation enforces field-level constraints and a custom cross-field expiry check. Both deserialization failures and business validation failures return `Rejected` without calling the bank.
+Jackson is configured to reject unsupported scalar type coercion (for example, fractional amounts or numeric CVVs), duplicate member names in a JSON object, and extra JSON tokens after the root value. Bean Validation enforces field-level constraints and a custom cross-field expiry check. Both deserialization failures and business validation failures return `Rejected` without calling the bank.
 
 ## Architecture and design decisions
 
@@ -210,7 +217,7 @@ The core application separates HTTP handling, payment processing, validation, ba
 | HTTP 400 for Rejected | Invalid input creates no resource and never reaches the bank. |
 | HTTP 502 for bank failures | Separate upstream technical failures from valid business outcomes. |
 | `RestTemplate` with 10-second connect and read timeouts | Bound individual connection and read waits; keep the HTTP client simple. |
-| Strict bank response deserialization | A string or number must not be interpreted as the bank's Boolean authorization decision. Empty or missing authorization results and unreadable responses are treated as bank errors. |
+| Strict bank response deserialization | Only an HTTP 200 response with a Boolean authorization decision can create a payment. Duplicate JSON members and unexpected statuses are technical errors. Empty or missing authorization results and unreadable responses are treated as bank errors. |
 | No application-level bank retries | A lost response does not prove that the bank did not process a payment. Retrying without idempotency could duplicate processing. |
 | Integers in minor currency units | Avoid floating-point rounding and preserve the original amount. |
 | Strings for PAN, CVV and last four digits | Preserve leading zeros and validate the required digit formats. |
@@ -247,21 +254,18 @@ Reports are generated locally:
 - JaCoCo HTML: `build/reports/jacoco/test/html/index.html`
 - JaCoCo XML: `build/reports/jacoco/test/jacocoTestReport.xml`
 
-### Latest Java test and coverage results
+### Latest verification results
 
-The final Java build and test run on 29 December 2026 completed successfully:
-**176 test cases passed, with 0 failures and 0 ignored tests**, including parameterized cases.
+The Java 17 build passed all 183 Java test cases. The Docker gateway and bank simulator passed all 12 end-to-end scenarios.
 
 | JaCoCo metric | Covered / Total | Coverage |
 |---|---:|---:|
-| Instructions | 782 / 787 | 99.36% |
-| Lines | 200 / 202 | 99.01% |
-| Branches | 28 / 28 | 100% |
+| Instructions | 812 / 817 | 99.39% |
+| Lines | 205 / 207 | 99.03% |
+| Branches | 30 / 30 | 100.00% |
 | Methods | 70 / 71 | 98.59% |
 
-All application subpackages achieve 100% instruction coverage. The only uncovered method is the standard Spring Boot entry point (`main`), which is exercised through application startup and end-to-end testing rather than a dedicated unit test.
-
-JaCoCo measures Java test execution without custom coverage exclusions. The end-to-end suite runs separately and is not included in the JaCoCo coverage measurements. Coverage is a useful diagnostic, not proof of exhaustive correctness.
+The JaCoCo report covers Java test execution. End-to-end scenarios run separately.
 
 ### End-to-end tests
 
@@ -301,13 +305,6 @@ The suite verifies response shapes and values, UUIDs, Location and correlation h
 Run against an isolated instance without concurrent external payment traffic: metric assertions compare counter values before and after each request. The script does not reset or manage containers, and successful test payments remain in memory until the gateway restarts.
 
 Earlier manual resilience checks also covered bank unavailability, rejection and retrieval while the bank was stopped, and recovery after restarting the bank without restarting the gateway. Formal load or performance testing has not been performed.
-
-### Final Verification Results
-
-- Build: successful.
-- Automated Java tests: 176 passed, 0 failed, 0 skipped.
-- End-to-end tests: 12 passed, 0 failed, 0 skipped.
-- Verification date: December 29, 2026.
 
 ## Observability
 

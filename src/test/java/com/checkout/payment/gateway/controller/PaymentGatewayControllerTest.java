@@ -187,6 +187,38 @@ class PaymentGatewayControllerTest {
   }
 
   @Test
+  void whenClientCannotAcceptJsonThenNoPaymentIsProcessed() throws Exception {
+    Map<String, Double> countsBefore = getPaymentCounts();
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.TEXT_PLAIN)
+            .content(createValidPaymentRequestJson()))
+        .andExpect(status().isNotAcceptable())
+        .andExpect(header().doesNotExist("Location"));
+
+    verifyNoInteractions(bankClient);
+    assertEquals(countsBefore, getPaymentCounts());
+  }
+
+  @Test
+  void whenRequestContainsTwoAmountsThenPaymentIsRejected() throws Exception {
+    String request = createValidPaymentRequestJson()
+        .replace("\"amount\": 1050", "\"amount\": 1050, \"amount\": 205");
+    Map<String, Double> countsBefore = getPaymentCounts();
+
+    mockMvc.perform(post("/payment")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(request))
+        .andExpect(status().isBadRequest())
+        .andExpect(header().doesNotExist("Location"))
+        .andExpect(content().json("{\"status\":\"Rejected\"}", true));
+
+    verifyNoInteractions(bankClient);
+    assertOnlyExpectedCounterIncremented(countsBefore, REJECTED);
+  }
+
+  @Test
   void whenPaymentRequestIsInvalidThenRejectedPaymentIsReturned() throws Exception {
     Map<String, Double> countsBefore = getPaymentCounts();
 
@@ -351,6 +383,13 @@ class PaymentGatewayControllerTest {
         .andExpect(content().json(createdPayment, true));
 
     verify(bankClient).processPayment(any(BankPaymentRequest.class));
+  }
+
+  @Test
+  void whenShortUuidCanBeParsedButHasNoRecordThen404IsReturned() throws Exception {
+    mockMvc.perform(get("/payment/1-1-1-1-1"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.message").value("Payment not found"));
   }
 
   @Test

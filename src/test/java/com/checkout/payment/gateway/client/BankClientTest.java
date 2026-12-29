@@ -95,6 +95,20 @@ class BankClientTest {
   }
 
   @ParameterizedTest
+  @ValueSource(ints = {201, 202, 302})
+  void whenBankReturnsAuthorizationWithUnexpectedStatusThenDecisionIsIgnored(int statusCode) {
+    server.expect(requestTo(BANK_URL + "/payments"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(withStatus(HttpStatus.valueOf(statusCode))
+            .contentType(MediaType.APPLICATION_JSON)
+            .body("{\"authorized\":true}"));
+
+    assertThrows(BankClientException.class,
+        () -> bankClient.processPayment(createBankPaymentRequest()));
+    server.verify();
+  }
+
+  @ParameterizedTest
   @ValueSource(ints = {400, 503})
   void whenBankReturnsHttpErrorThenBankClientExceptionIsThrown(
       int statusCode) {
@@ -124,6 +138,7 @@ class BankClientTest {
       "{\"authorized\": 1.5}",
       "{\"authorized\": []}",
       "{\"authorized\": {}}",
+      "{\"authorized\": true, \"authorized\": false}",
       "{\"authorized\": true} {}"
   })
   void whenBankReturnsInvalidResponseThenBankClientExceptionIsThrown(

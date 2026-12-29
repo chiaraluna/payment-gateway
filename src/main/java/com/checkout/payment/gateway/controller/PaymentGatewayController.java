@@ -50,7 +50,7 @@ public class PaymentGatewayController {
       ),
       @ApiResponse(
           responseCode = "400",
-          description = "Invalid payment ID format",
+          description = "Payment ID cannot be parsed as a UUID",
           content = @Content(
               mediaType = MediaType.APPLICATION_JSON_VALUE,
               schema = @Schema(implementation = ErrorResponse.class),
@@ -157,6 +157,11 @@ public class PaymentGatewayController {
           )
       ),
       @ApiResponse(
+          responseCode = "406",
+          description = "Requested response format is unavailable",
+          content = @Content
+      ),
+      @ApiResponse(
           responseCode = "502",
           description = "Bank payment request failed",
           content = @Content(
@@ -173,7 +178,7 @@ public class PaymentGatewayController {
           )
       )
   })
-  @PostMapping("/payment")
+  @PostMapping(value = "/payment", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<PaymentResult> processPayment(
       @RequestBody PostPaymentRequest paymentRequest) {
 
