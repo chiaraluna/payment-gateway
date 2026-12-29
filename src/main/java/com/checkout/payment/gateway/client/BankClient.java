@@ -19,9 +19,11 @@ public class BankClient {
 
   private final RestTemplate restTemplate;
 
-  private String baseUrl;
+  private final String baseUrl;
 
-  public BankClient(RestTemplate restTemplate, @Value("${bank.base-url}") String baseUrl) {
+  public BankClient(
+      RestTemplate restTemplate,
+      @Value("${bank.base-url}") String baseUrl) {
     this.restTemplate = restTemplate;
     this.baseUrl = baseUrl;
   }

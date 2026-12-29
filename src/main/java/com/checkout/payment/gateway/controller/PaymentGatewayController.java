@@ -16,7 +16,6 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -79,13 +78,11 @@ public class PaymentGatewayController {
       )
   })
   @GetMapping("/payment/{id}")
-  public ResponseEntity<PaymentResponse> getPostPaymentEventById(
+  public ResponseEntity<PaymentResponse> getPaymentById(
       @Parameter(description = "Unique payment identifier")
       @PathVariable UUID id) {
 
-    return new ResponseEntity<>(
-        paymentGatewayService.getPaymentById(id),
-        HttpStatus.OK);
+    return ResponseEntity.ok(paymentGatewayService.getPaymentById(id));
   }
 
   @Operation(
